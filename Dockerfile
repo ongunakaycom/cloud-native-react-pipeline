@@ -14,6 +14,9 @@ RUN npm run build
 # ---------- Stage 2: Serve ----------
 FROM nginx:1.29-alpine AS runtime
 
+# Apply latest available Alpine OS security patches at build time
+RUN apk update && apk upgrade --no-cache
+
 # Remove default nginx config
 RUN rm -rf /etc/nginx/conf.d/default.conf
 

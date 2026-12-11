@@ -1,12 +1,12 @@
 # ☁️ Cloud-Native ReactOps Pipeline
 
-[![Build & Publish to GHCR](https://github.com/ongunakaycom/cloud-native-react-pipeline/actions/workflows/deploy.yml/badge.svg)](https://github.com/ongunakaycom/cloud-native-react-pipeline/actions/workflows/deploy.yml)
-[![Vercel](https://img.shields.io/badge/Vercel-Live-000000?logo=vercel&logoColor=white)](https://docker-react-rosy.vercel.app)
-[![Docker](https://img.shields.io/badge/Docker-Multi--Stage-2496ED?logo=docker&logoColor=white)](https://github.com/ongunakaycom/cloud-native-react-pipeline/blob/main/Dockerfile)
-[![GHCR](https://img.shields.io/badge/GHCR-Published-2496ED?logo=github&logoColor=white)](https://github.com/ongunakaycom?tab=packages)
+[![CI & Container Security](https://github.com/ongunakaycom/cloud-native-react-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/ongunakaycom/cloud-native-react-pipeline/actions/workflows/ci.yml)
+[![Build, Scan & Publish to GHCR](https://github.com/ongunakaycom/cloud-native-react-pipeline/actions/workflows/deploy.yml/badge.svg)](https://github.com/ongunakaycom/cloud-native-react-pipeline/actions/workflows/deploy.yml)
+[![Latest Release](https://img.shields.io/github/v/release/ongunakaycom/cloud-native-react-pipeline?label=Latest%20Release)](https://github.com/ongunakaycom/cloud-native-react-pipeline/releases/latest)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![GHCR Package](https://img.shields.io/badge/GHCR-Published-2496ED?logo=github&logoColor=white)](https://github.com/ongunakaycom/cloud-native-react-pipeline/pkgs/container/cloud-native-react-pipeline)
 
-A production-grade React 18 application demonstrating modern containerization, hardened nginx runtime, and automated CI/CD with keyless publishing to GitHub Container Registry.
+A production-grade React 18 application demonstrating modern containerization, a hardened nginx runtime, and automated DevSecOps CI/CD publishing to GitHub Container Registry (GHCR).
 
 ## 🔗 Live
 
@@ -15,75 +15,118 @@ A production-grade React 18 application demonstrating modern containerization, h
 | **Edge (Vercel)** | https://docker-react-rosy.vercel.app |
 | **Container Image** | `ghcr.io/ongunakaycom/cloud-native-react-pipeline:latest` |
 
-## 🏛️ Architecture
+## 🏛️ Architecture & Request Flow
 
-```
-[ Push to main ]
-        │
-        ▼
-[ GitHub Actions CI/CD ]
-   ├─► npm ci + Jest unit tests
-   ├─► npm audit (dependency scan)
-   ├─► Multi-stage Docker build
-   ├─► Trivy vulnerability scan (CRITICAL/HIGH)
-   └─► Push to GitHub Container Registry (GHCR)
-        │
-        ▼
-[ Production Image: ghcr.io/ongunakaycom/cloud-native-react-pipeline ]
-   ├─► Multi-stage build (Node 20 → nginx 1.27 alpine)
-   ├─► Non-root runtime (dedicated appuser)
-   ├─► Hardened nginx (CSP, HSTS, X-Frame-Options)
-   ├─► /healthz endpoint for orchestrator probes
-   └─► ~52 MB final image
+```mermaid
+flowchart TD
+    A[Developer: git push / PR] --> B{GitHub Actions}
+    B -->|Pull Request| C[CI & Container Security<br/>npm ci · CI=true npm test · npm run build<br/>Docker build · Trivy SARIF scan<br/>codeql-action/upload-sarif@v4]
+    C -->|Pass| D[Merge to main]
+    D --> E[Build, Scan & Publish to GHCR<br/>Lint & Unit Tests<br/>Docker Buildx · Trivy scan<br/>GHCR publish via GITHUB_TOKEN]
+    E --> F[ghcr.io/ongunakaycom/<br/>cloud-native-react-pipeline<br/>nginx:1.29-alpine hardened]
+    F --> G[Vercel Production Deploy<br/>https://docker-react-rosy.vercel.app]
+    style A fill:#e1f5e1,stroke:#333
+    style F fill:#fff4e1,stroke:#333
+    style G fill:#e1f5e1,stroke:#333
 ```
 
-## 🛠️ Tech Stack
+## 🔑 Key Engineering & DevSecOps Highlights
 
-| Layer | Technology | Engineering Decision |
-|-------|-----------|---------------------|
-| Frontend | React 18 | Lightweight SPA |
-| Container | Multi-stage Docker → nginx Alpine | Minimal attack surface |
-| Runtime | nginx 1.27 non-root (port 8080) | CIS-aligned, orchestrator-friendly |
-| CI/CD | GitHub Actions | Automated test → scan → build → publish |
-| Registry | GHCR | Keyless publish via `GITHUB_TOKEN` |
-| Security | Trivy + npm audit | Blocks CRITICAL/HIGH CVEs |
-| Edge | Vercel | CDN + preview deploys |
+### Multi-Stage Hardened Container
 
-## 🗂️ Repository Structure
+| Stage | Base Image | Purpose |
+|-------|-----------|---------|
+| **Build** | `node:20-alpine` | `npm ci` + `npm run build`; React bundle output |
+| **Runtime** | `nginx:1.29-alpine` | Minimal nginx serving static assets |
+
+Runtime hardening applied at build time:
+
+- `RUN apk update && apk upgrade --no-cache` — latest Alpine OS security patches baked into the image
+- Custom `docker/nginx.conf` copied over the default config
+- Non-root runtime: dedicated `appuser`/`appgroup` (`USER appuser`)
+- Container port `8080`; `/healthz` endpoint for orchestrator probes
+- `read_only` root filesystem with `tmpfs` for `/var/cache/nginx` and `/var/run` (docker-compose)
+- `security_opt: no-new-privileges:true` (docker-compose)
+
+### Automated CI/CD & Supply-Chain Security
+
+Two dedicated GitHub Actions workflows:
+
+1. **CI & Container Security** (`.github/workflows/ci.yml`) — runs on PRs to `main`:
+   - `Test & Build`: `npm ci --no-audit --no-fund`, `CI=true npm test`, `npm run build`
+   - `Docker Build & Trivy Scan`: builds the image, runs Trivy (`aquasecurity/trivy-action@v0.36.0`) for `CRITICAL,HIGH` severities with `ignore-unfixed: true`, uploads SARIF results to the GitHub Security tab via `github/codeql-action/upload-sarif@v4`
+
+2. **Build, Scan & Publish to GHCR** (`.github/workflows/deploy.yml`) — runs on push to `main`, tags `v*`, PRs, and manual dispatch:
+   - `Lint & Unit Tests`: `npm ci`, `npm test`, `npm audit --audit-level=high`
+   - `Build, Scan & Push`: Docker Buildx, GHCR login via `GITHUB_TOKEN` (`packages: write`), Trivy scan (`ignore-unfixed: true`), multi-tag semver + `latest` push to GHCR
+
+Additional supply-chain controls:
+
+- **Dependabot** (`.github/dependabot.yml`): weekly grouped updates for npm (minor/patch), Docker base images, and GitHub Actions; major updates ignored for `react`, `react-dom`, `react-scripts`
+- **Trivy** container scanning with SARIF integration into GitHub Security
+- **Secret Scanning + Push Protection** enabled on the repository
+- **`SECURITY.md`**: private vulnerability reporting via GitHub Security Advisories; no public disclosure before maintainer triage
+- **Branch protection**: `main` requires PRs and status checks
+
+### Hardened nginx Headers (from `docker/nginx.conf`)
+
+- `X-Frame-Options: SAMEORIGIN`
+- `X-Content-Type-Options: nosniff`
+- `X-XSS-Protection: 1; mode=block`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), microphone=(), geolocation=()`
+- `Strict-Transport-Security: max-age=31536000; includeSubDomains`
+- `Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'self'`
+
+SPA fallback routing (`try_files $uri $uri/ /index.html`) and 1-year immutable caching for static assets.
+
+## 🗂️ Project Structure
 
 ```
 .
-├── .github/workflows/deploy.yml   # CI/CD: test → scan → build → GHCR push
-├── docker/nginx.conf              # Hardened nginx (security headers, /healthz)
-├── src/                           # React 18 source
-├── public/                        # Static assets
-├── Dockerfile                     # Multi-stage production build
-├── docker-compose.yml             # Local orchestration
-├── vercel.json                    # Edge headers + SPA fallback
-├── .dockerignore
-└── README.md
+├── .github/
+│   ├── dependabot.yml          # Weekly grouped dependency updates
+│   ├── PULL_REQUEST_TEMPLATE.md
+│   └── workflows/
+│       ├── ci.yml              # CI & Container Security (PRs)
+│       └── deploy.yml          # Build, Scan & Publish to GHCR (main / tags)
+├── docker/
+│   └── nginx.conf              # Hardened nginx: security headers, /healthz, SPA fallback
+├── src/                        # React 18 source (App.js, components, tests)
+├── public/                     # Static assets (index.html, manifest, pipeline-data.json)
+├── .dockerignore               # Trimmed build context
+├── .gitignore
+├── docker-compose.yml          # Local orchestration: read-only fs, non-root, healthcheck
+├── Dockerfile                  # Multi-stage build: node:20-alpine → nginx:1.29-alpine
+├── LICENSE                     # MIT
+├── package.json                # React 18, react-scripts 5.0.1, nth-check override
+├── package-lock.json
+├── README.md
+├── SECURITY.md                 # Private vulnerability reporting policy
+└── vercel.json                 # Edge build, SPA rewrites, security + cache headers
 ```
 
-## 🚀 Local Development
+## 🚀 Quick Start
+
+### Local (Node dev server)
 
 ```bash
-# Node dev server
-npm install
-npm start                # http://localhost:3000
-
-# Production container
-docker compose up --build
-# → http://localhost:8080
+npm ci --no-audit --no-fund
+npm start                    # http://localhost:3000
+CI=true npm test             # Jest unit tests
+npm run build                # Production bundle to /build
 ```
 
-## 🧪 Testing
+### Local (Docker)
 
 ```bash
-npm test -- --watchAll=false
-npm audit --audit-level=high
+docker compose up --build    # → http://localhost:8080
+# or
+docker build -t cloud-native-react-pipeline:ci .
+docker run -p 8080:8080 cloud-native-react-pipeline:ci
 ```
 
-## 📦 Pull the Production Image
+### Pull the Prebuilt Image from GHCR
 
 ```bash
 docker pull ghcr.io/ongunakaycom/cloud-native-react-pipeline:latest
@@ -91,32 +134,20 @@ docker run -p 8080:8080 ghcr.io/ongunakaycom/cloud-native-react-pipeline:latest
 # → http://localhost:8080
 ```
 
-## 🔐 Security Highlights
+## 🧪 Testing & Scanning
 
-- **Non-root container** — dedicated `appuser` (CIS 4.1)
-- **Security headers** — CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy
-- **Health probes** — `/healthz` endpoint for Cloud Run / Kubernetes / ECS
-- **Trivy scan** — blocks CRITICAL/HIGH CVEs in CI
-- **Keyless publishing** — no long-lived credentials; `GITHUB_TOKEN` with `packages: write`
-- **Minimal base images** — `node:20-alpine`, `nginx:1.27-alpine`
-- **`.dockerignore`** — keeps build context small
-
-## 📈 Image Size
-
-```
-52.3 MB
+```bash
+CI=true npm test             # Jest unit tests (watchAll=false)
+npm audit --audit-level=high # Dependency vulnerability audit
 ```
 
-Multi-stage build keeps the final runtime slim — only the compiled React bundle, nginx, and the hardened config.
-
-## 👤 Author
-
-**Ongun Akay** — Senior Cloud & DevOps Engineer
-
-🌐 [ongunakay.com](https://ongunakay.com) · 💼 [LinkedIn](https://linkedin.com/in/ongunakay) · 🧑‍💻 [GitHub](https://github.com/ongunakaycom) · 📧 info@ongunakay.com
-
-Specialized in GCP/OCI infrastructure, Terraform IaC, Kubernetes, serverless, container security, and AI/LLM application orchestration.
+Trivy container scans run in both CI workflows (`CRITICAL,HIGH`, `ignore-unfixed: true`), with SARIF results uploaded to the GitHub Security tab on the PR CI pipeline.
 
 ## 📄 License
 
 MIT — see [LICENSE](./LICENSE).
+
+---
+
+**Ongun Akay** — Senior Cloud & DevOps Engineer  
+🌐 [ongunakay.com](https://ongunakay.com) · 💼 [LinkedIn](https://linkedin.com/in/ongunakay) · 🧑‍💻 [GitHub](https://github.com/ongunakaycom) · 📧 info@ongunakay.com

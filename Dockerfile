@@ -12,7 +12,7 @@ COPY . .
 RUN npm run build
 
 # ---------- Stage 2: Serve ----------
-FROM nginx:1.27-alpine AS runtime
+FROM nginx:1.29-alpine AS runtime
 
 # Remove default nginx config
 RUN rm -rf /etc/nginx/conf.d/default.conf

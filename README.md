@@ -15,6 +15,19 @@ A production-grade React 18 application demonstrating modern containerization, a
 | **Edge (Vercel)** | https://docker-react-rosy.vercel.app |
 | **Container Image** | `ghcr.io/ongunakaycom/cloud-native-react-pipeline:latest` |
 
+## 📡 Live GitHub Actions Telemetry
+
+The dashboard (`/`) fetches live pipeline telemetry from the unauthenticated GitHub Actions API:
+
+- `GET /actions/runs?per_page=15` (prefers the `Build, Scan & Publish to GHCR` workflow)
+- `GET /actions/runs/{id}/jobs` for step-level pipeline stages
+- Falls back to `public/pipeline-data.json` snapshot on network error or HTTP `403`/`429` rate limit
+- Header badge shows `● LIVE · GITHUB API` when live, `● SNAPSHOT` on fallback
+- Polls every 60s only while the tab is visible (stays within the 60 req/hr unauthenticated limit)
+- Image fields (`sizeMB`, `digest`, `security`) are always populated from the snapshot so no card renders `NaN`/`undefined`
+
+Tests mock `global.fetch`; run `CI=true npm test` and `npm run build` to verify.
+
 ## 🏛️ Architecture & Request Flow
 
 ```mermaid

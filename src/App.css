@@ -75,6 +75,8 @@ body {
   color: var(--accent); font-family: var(--mono); font-size: 11px;
   padding: 4px 10px; border: 1px solid var(--accent); border-radius: 4px;
 }
+.live-badge.live { color: var(--accent); border-color: var(--accent); }
+.live-badge.snapshot { color: var(--warn); border-color: var(--warn); }
 
 .last-update { color: var(--text-dim); font-family: var(--mono); font-size: 12px; }
 

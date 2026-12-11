@@ -5,27 +5,34 @@ import LogStream from './components/LogStream';
 import PipelineView from './components/PipelineView';
 import RecentRuns from './components/RecentRuns';
 import MetaPanel from './components/MetaPanel';
+import { fetchPipelineData, POLL_INTERVAL_MS } from './services/githubPipelineApi';
 
 function App() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [lastUpdate, setLastUpdate] = useState(null);
+  const [dataSource, setDataSource] = useState(null); // "live" | "snapshot"
 
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await fetch('/pipeline-data.json?t=' + Date.now());
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const json = await res.json();
+        const { data: json, dataSource: source } = await fetchPipelineData();
         setData(json);
         setLastUpdate(new Date());
+        setDataSource(source);
         setError(null);
       } catch (e) {
         setError(e.message);
       }
     };
     load();
-    const interval = setInterval(load, 30000);
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        load();
+      }
+    }, POLL_INTERVAL_MS);
+
     return () => clearInterval(interval);
   }, []);
 
@@ -39,6 +46,8 @@ function App() {
     );
   }
 
+  const isLive = dataSource === "live";
+
   return (
     <div className="app">
       <header className="header">
@@ -47,7 +56,9 @@ function App() {
           <h1>CLOUD-NATIVE REACTOPS PIPELINE</h1>
         </div>
         <div className="header-right">
-          <span className="live-badge">● LIVE</span>
+          <span className={`live-badge ${isLive ? "live" : "snapshot"}`}>
+            {isLive ? "● LIVE · GITHUB API" : "● SNAPSHOT"}
+          </span>
           <span className="last-update">
             {lastUpdate && lastUpdate.toLocaleTimeString()}
           </span>

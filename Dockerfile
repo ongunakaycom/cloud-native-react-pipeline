@@ -12,7 +12,7 @@ COPY . .
 RUN npm run build
 
 # ---------- Stage 2: Serve ----------
-FROM nginx:1.29-alpine AS runtime
+FROM nginx:1.31-alpine AS runtime
 
 # Apply latest available Alpine OS security patches at build time
 RUN apk update && apk upgrade --no-cache

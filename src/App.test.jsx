@@ -123,7 +123,7 @@ describe('App', () => {
     // Live data reflected in UI
     expect(screen.getByText(/1 successful/i)).toBeInTheDocument(); // one successful completed run
     expect(screen.getByText(/1 failed/i)).toBeInTheDocument();
-    expect(screen.getByText(/50/)).toBeInTheDocument(); // 1 of 2 completed = 50% (textContent "50 %")
+    expect(screen.getByText("50")).toBeInTheDocument(); // 1 of 2 completed = 50% (stat-value direct text "50")
     expect(screen.getByText('by ongunakaycom')).toBeInTheDocument(); // author (unique composite)
     expect(screen.getAllByText(/a1b2c3d/).length).toBeGreaterThan(0); // shortSha renders
   });

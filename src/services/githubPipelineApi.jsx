@@ -51,7 +51,7 @@ export async function fetchPipelineData() {
       cache: "no-cache",
     });
     snapshot = await res.json();
-  } catch (_) {
+  } catch {
     snapshot = { ...base };
   }
 
@@ -118,7 +118,7 @@ export async function fetchPipelineData() {
           }));
         }
         lastRunIdForJobs = latestRun.id;
-      } catch (_) {
+      } catch {
         stages = snapshot.stages || [];
       }
     }
@@ -181,7 +181,7 @@ export async function fetchPipelineData() {
     };
 
     return { data, dataSource: "live" };
-  } catch (e) {
+  } catch {
     // Network error or 403/429 rate limit → snapshot fallback
     return {
       data: { ...snapshot, dataSource: "snapshot", generatedAt: new Date().toISOString() },

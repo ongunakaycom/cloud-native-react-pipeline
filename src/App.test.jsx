@@ -1,4 +1,6 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
+import '@testing-library/jest-dom';
 import App from './App';
 
 // Minimal GitHub Actions "workflow runs" response for the primary deploy workflow.
@@ -76,7 +78,7 @@ const snapshotResponse = {
 };
 
 function mockFetch(githubOk = true) {
-  global.fetch = jest.fn(async (url) => {
+  global.fetch = vi.fn(async (url) => {
     const u = String(url);
     if (u.includes("/pipeline-data.json")) {
       return { ok: true, status: 200, json: async () => snapshotResponse };
@@ -95,49 +97,49 @@ function mockFetch(githubOk = true) {
 }
 
 beforeEach(() => {
-  jest.useFakeTimers();
   global.fetch = undefined;
 });
 
 afterEach(() => {
-  jest.useRealTimers();
   global.fetch = undefined;
 });
 
-test('renders the dashboard loading state', () => {
-  render(<App />);
-  const loadingText = screen.getByText(/Loading pipeline data/i);
-  expect(loadingText).toBeInTheDocument();
-});
+describe('App', () => {
+  it('renders the dashboard loading state', () => {
+    render(<App />);
+    const loadingText = screen.getByText(/Loading pipeline data/i);
+    expect(loadingText).toBeInTheDocument();
+  });
 
-test('fetches live GitHub Actions telemetry and renders live badge', async () => {
-  mockFetch(true);
-  render(<App />);
+  it('fetches live GitHub Actions telemetry and renders live badge', async () => {
+    mockFetch(true);
+    render(<App />);
 
-  // Loading first
-  expect(screen.getByText(/Loading pipeline data/i)).toBeInTheDocument();
+    // Loading first
+    expect(screen.getByText(/Loading pipeline data/i)).toBeInTheDocument();
 
-  await waitFor(() => expect(screen.getByText(/● LIVE · GITHUB API/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/● LIVE · GITHUB API/i)).toBeInTheDocument());
 
-  // Live data reflected in UI
-  expect(screen.getByText(/1 successful/i)).toBeInTheDocument(); // one successful completed run
-  expect(screen.getByText(/1 failed/i)).toBeInTheDocument();
-  expect(screen.getByText(/50/)).toBeInTheDocument(); // 1 of 2 completed = 50% (textContent "50 %")
-  expect(screen.getByText('by ongunakaycom')).toBeInTheDocument(); // author (unique composite)
-  expect(screen.getAllByText(/a1b2c3d/).length).toBeGreaterThan(0); // shortSha renders
-});
+    // Live data reflected in UI
+    expect(screen.getByText(/1 successful/i)).toBeInTheDocument(); // one successful completed run
+    expect(screen.getByText(/1 failed/i)).toBeInTheDocument();
+    expect(screen.getByText(/50/)).toBeInTheDocument(); // 1 of 2 completed = 50% (textContent "50 %")
+    expect(screen.getByText('by ongunakaycom')).toBeInTheDocument(); // author (unique composite)
+    expect(screen.getAllByText(/a1b2c3d/).length).toBeGreaterThan(0); // shortSha renders
+  });
 
-test('falls back to snapshot and renders SNAPSHOT badge on 403 rate limit', async () => {
-  mockFetch(false);
-  render(<App />);
+  it('falls back to snapshot and renders SNAPSHOT badge on 403 rate limit', async () => {
+    mockFetch(false);
+    render(<App />);
 
-  await waitFor(() => expect(screen.getByText(/● SNAPSHOT/i)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(/● SNAPSHOT/i)).toBeInTheDocument());
 
-  // Snapshot data still renders (no NaN/undefined)
-  expect(screen.getByText(/4 successful/i)).toBeInTheDocument();
-  expect(screen.getByText(/0 failed/i)).toBeInTheDocument();
-  expect(screen.getByText(/100/)).toBeInTheDocument(); // 100% success rate (textContent "100 %")
-  expect(screen.getByText('by ongunakaycom')).toBeInTheDocument(); // author (unique composite)
-  expect(screen.getAllByText(/7c97bd7/).length).toBeGreaterThan(0); // shortSha renders from snapshot
-  expect(screen.getAllByText(/Update README.MD/).length).toBeGreaterThan(0); // commit message renders
+    // Snapshot data still renders (no NaN/undefined)
+    expect(screen.getByText(/4 successful/i)).toBeInTheDocument();
+    expect(screen.getByText(/0 failed/i)).toBeInTheDocument();
+    expect(screen.getByText(/100/)).toBeInTheDocument(); // 100% success rate (textContent "100 %")
+    expect(screen.getByText('by ongunakaycom')).toBeInTheDocument(); // author (unique composite)
+    expect(screen.getAllByText(/7c97bd7/).length).toBeGreaterThan(0); // shortSha renders from snapshot
+    expect(screen.getAllByText(/Update README.MD/).length).toBeGreaterThan(0); // commit message renders
+  });
 });

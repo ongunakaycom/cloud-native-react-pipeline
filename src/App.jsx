@@ -69,7 +69,7 @@ function App() {
         <StatCards stats={data.stats} image={data.image} />
       </section>
 
-      <section className="main-grid">
+      <div className="main-grid">
         <div className="panel log-panel">
           <div className="panel-header">
             <h2>Live Stream</h2>
@@ -91,7 +91,7 @@ function App() {
             <p className="dim">by {data.lastCommit.author}</p>
           </div>
         </div>
-      </section>
+      </div>
 
       <section className="bottom-grid">
         <div className="panel meta-panel">

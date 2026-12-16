@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatDuration } from '../services/githubPipelineApi';
 
 export default function StatCards({ stats, image }) {
   return (
@@ -25,11 +26,4 @@ export default function StatCards({ stats, image }) {
       </div>
     </div>
   );
-}
-
-function formatDuration(s) {
-  if (s < 60) return `${s}s`;
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return `${m}m ${sec.toString().padStart(2, '0')}s`;
 }

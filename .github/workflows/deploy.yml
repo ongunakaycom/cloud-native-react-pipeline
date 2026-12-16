@@ -2,7 +2,9 @@ name: "Build, Scan & Publish to GHCR"
 
 on:
   push:
-    tags: ['v*']
+    branches: [main]
+    tags: ['v*.*.*']
+  workflow_dispatch:
 
 permissions: {}
 
@@ -85,8 +87,3 @@ jobs:
         with:
           subject-name: 'ghcr.io/ongunakaycom/cloud-native-react-pipeline'
           subject-digest: ${{ steps.digest.outputs.digest }}
-      # Step H: Upload Trivy SARIF
-      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c
-        name: Upload Trivy image SARIF
-        with:
-          sarif_file: 'trivy-image-results.sarif'

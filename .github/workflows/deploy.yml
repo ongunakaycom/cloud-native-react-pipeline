@@ -12,6 +12,7 @@ jobs:
     permissions:
       contents: write
       packages: write
+      security-events: read
       id-token: write
       attestations: write
     steps:

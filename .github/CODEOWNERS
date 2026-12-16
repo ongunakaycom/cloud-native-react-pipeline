@@ -1,0 +1,35 @@
+# Codeowners
+
+# Each line is a file pattern followed by one or more owners.
+# Owners can be users or teams. The last matching pattern wins.
+
+# Default catch-all: require the maintainer for all changes.
+* @ongunakaycom
+
+# Documentation and process files
+/README.md @ongunakaycom
+/CONTRIBUTING.md @ongunakaycom
+/SECURITY.md @ongunakaycom
+/LICENSE @ongunakaycom
+
+# Source code
+/src/** @ongunakaycom
+
+# CI/CD and supply-chain configuration (high-sensitivity)
+/.github/workflows/** @ongunakaycom
+/.github/dependabot.yml @ongunakaycom
+/.github/CODEOWNERS @ongunakaycom
+
+# Container and packaging
+/Dockerfile @ongunakaycom
+/docker-compose.yml @ongunakaycom
+/docker/** @ongunakaycom
+/vercel.json @ongunakaycom
+
+# Dependency and lock files (security-sensitive)
+/package.json @ongunakaycom
+/package-lock.json @ongunakaycom
+
+# Configuration
+/vite.config.js @ongunakaycom
+/eslint.config.js @ongunakaycom

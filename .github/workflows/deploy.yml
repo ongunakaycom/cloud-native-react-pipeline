@@ -41,8 +41,15 @@ jobs:
             org.opencontainers.image.source=https://github.com/ongunakaycom/cloud-native-react-pipeline
             org.opencontainers.image.revision=${{ github.sha }}
       # Step A: Build image locally using the runner's Docker daemon (scan-before-push)
-      # No Docker Hub pulls: uses built-in docker build, avoids moby/buildkit + dockereng/export-build
-      - run: docker build -t local-scan:${{ github.ref_name }} .
+      # driver: docker on setup-buildx-action avoids moby/buildkit pull from Docker Hub
+      - uses: docker/build-push-action@4f7cdeb0f05278b464e71357394bf2c61f94138e
+        name: Build image locally (scan-before-push)
+        with:
+          context: .
+          push: false
+          load: true
+          tags: local-scan:${{ github.ref_name }}
+          labels: ${{ steps.meta.outputs.labels }}
       # Step B: Tag the locally built image for GHCR (use version tag only — meta.outputs.tags includes 'latest' too)
       - run: |
           TAG="ghcr.io/ongunakaycom/cloud-native-react-pipeline:${{ github.ref_name }}"

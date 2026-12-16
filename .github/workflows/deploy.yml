@@ -26,58 +26,41 @@ jobs:
       - run: npm run lint
       - run: npm test
       - run: npm run build
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
-        with:
-          driver: docker
-      - uses: docker/metadata-action@80c7e94dd9b9319bd5eb7a0e0fe9291e23a2a2e9
-        id: meta
-        name: Docker metadata
-        with:
-          images: ghcr.io/ongunakaycom/cloud-native-react-pipeline
-          tags: |
-            type=ref,event=tag
-          labels: |
-            org.opencontainers.image.source=https://github.com/ongunakaycom/cloud-native-react-pipeline
-            org.opencontainers.image.revision=${{ github.sha }}
-      # Step A: Build image locally using the runner's Docker daemon (scan-before-push)
-      # No Docker Hub pulls: uses built-in docker build, avoids moby/buildkit + dockereng/export-build
-      - run: docker build -t local-scan:${{ github.ref_name }} .
-      # Step B: Tag the locally built image for GHCR (use version tag only — meta.outputs.tags includes 'latest' too)
-      - run: |
-          TAG="ghcr.io/ongunakaycom/cloud-native-react-pipeline:${{ github.ref_name }}"
-          echo "image_tag=$TAG" >> $GITHUB_OUTPUT
-          docker tag local-scan:${{ github.ref_name }} "$TAG"
-        id: tag
-      # Step C: Trivy image scan on locally loaded image (BLOCKING GATE — exit 1 on CRITICAL/HIGH)
+      # Build image locally with the runner's Docker daemon.
+      # NO Docker Hub pulls: base images come from mirror.gcr.io (see Dockerfile).
+      - name: Build image locally (scan-before-push)
+        run: docker build -t local-scan/cloud-native-react-pipeline:scan .
+      # Trivy image scan on the locally loaded image (BLOCKING GATE — exit 1 on CRITICAL/HIGH)
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         name: Trivy image scan (blocking gate)
         with:
-          image-ref: '${{ steps.tag.outputs.image_tag }}'
+          image-ref: 'local-scan/cloud-native-react-pipeline:scan'
           format: 'sarif'
           output: 'trivy-image-results.sarif'
           exit-code: '1'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
-      # Step D: Login to GHCR (only after Trivy passes)
-      - uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567
-        name: Log in to GHCR
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      # Step E: Push to GHCR (only after Trivy passes)
-      - name: Push to GHCR
-        run: docker push ${{ steps.tag.outputs.image_tag }}
-      # Step F: Get image digest for attestation
-      - name: Get image digest
-        id: digest
+      # Login to GHCR (only after Trivy passes)
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      # Tag + push to GHCR (latest, sha-<short>, ${GITHUB_REF_NAME}) and capture the pushed digest
+      - name: Tag and push to GHCR
+        id: push
         run: |
-          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' ${{ steps.tag.outputs.image_tag }} | cut -d'@' -f2)
-          echo "digest=$DIGEST" >> $GITHUB_OUTPUT
-      # Step G: SLSA provenance via GitHub Attestations (gh attestation verify compatible)
+          SHA_SHORT="${{ github.sha }}"
+          SHA_SHORT="${SHA_SHORT:0:7}"
+          docker tag local-scan/cloud-native-react-pipeline:scan ghcr.io/ongunakaycom/cloud-native-react-pipeline:latest
+          docker tag local-scan/cloud-native-react-pipeline:scan ghcr.io/ongunakaycom/cloud-native-react-pipeline:sha-${SHA_SHORT}
+          docker tag local-scan/cloud-native-react-pipeline:scan ghcr.io/ongunakaycom/cloud-native-react-pipeline:${{ github.ref_name }}
+          docker push ghcr.io/ongunakaycom/cloud-native-react-pipeline:latest
+          docker push ghcr.io/ongunakaycom/cloud-native-react-pipeline:sha-${SHA_SHORT}
+          docker push ghcr.io/ongunakaycom/cloud-native-react-pipeline:${{ github.ref_name }}
+          DIGEST=$(docker inspect --format='{{index .RepoDigests 0}}' ghcr.io/ongunakaycom/cloud-native-react-pipeline:latest | cut -d'@' -f2)
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+      # SLSA provenance via GitHub Attestations (gh attestation verify compatible)
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8
         name: Attest build provenance
         with:
-          subject-name: 'ghcr.io/ongunakaycom/cloud-native-react-pipeline'
-          subject-digest: ${{ steps.digest.outputs.digest }}
+          subject-name: ghcr.io/ongunakaycom/cloud-native-react-pipeline
+          subject-digest: ${{ steps.push.outputs.digest }}
+          push-to-registry: false

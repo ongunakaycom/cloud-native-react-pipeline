@@ -54,7 +54,7 @@ jobs:
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         name: Trivy image scan
         with:
-          image: 'ghcr.io/ongunakaycom/cloud-native-react-pipeline:${{ github.ref_name }}'
+          image-ref: 'ghcr.io/ongunakaycom/cloud-native-react-pipeline:${{ github.ref_name }}'
           format: 'sarif'
           output: 'trivy-image-results.sarif'
           exit-code: '1'

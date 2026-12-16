@@ -1,5 +1,5 @@
 # ---------- Stage 1: Build ----------
-FROM node:20-alpine AS build
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 
 WORKDIR /app
 
@@ -12,10 +12,8 @@ COPY . .
 RUN npm run build
 
 # ---------- Stage 2: Serve ----------
-FROM nginx:1.29-alpine AS runtime
-
-# Apply latest available Alpine OS security patches at build time
-RUN apk update && apk upgrade --no-cache
+# nginxinc/nginx-unprivileged runs as non-root (nginx, uid 101) on port 8080 by default.
+FROM nginxinc/nginx-unprivileged:alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7 AS runtime
 
 # Remove default nginx config
 RUN rm -rf /etc/nginx/conf.d/default.conf
@@ -23,18 +21,8 @@ RUN rm -rf /etc/nginx/conf.d/default.conf
 # Copy hardened nginx config
 COPY docker/nginx.conf /etc/nginx/conf.d/app.conf
 
-# Copy built static assets
+# Copy built static assets (read-only content; readable by nginx user)
 COPY --from=build /app/build /usr/share/nginx/html
-
-# Drop privileges: run as non-root
-RUN addgroup -S appgroup && adduser -S appuser -G appgroup \
-    && chown -R appuser:appgroup /usr/share/nginx/html \
-    && chown -R appuser:appgroup /var/cache/nginx \
-    && chown -R appuser:appgroup /var/log/nginx \
-    && touch /var/run/nginx.pid \
-    && chown appuser:appgroup /var/run/nginx.pid
-
-USER appuser
 
 EXPOSE 8080
 

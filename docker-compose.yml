@@ -5,8 +5,8 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: gcp-react-app:local
-    container_name: gcp-react-app
+    image: cloud-native-react-pipeline:local
+    container_name: cloud-native-react-pipeline
     ports:
       - "8080:8080"
     restart: unless-stopped
@@ -14,6 +14,7 @@ services:
     tmpfs:
       - /var/cache/nginx
       - /var/run
+      - /tmp
     security_opt:
       - no-new-privileges:true
     healthcheck:

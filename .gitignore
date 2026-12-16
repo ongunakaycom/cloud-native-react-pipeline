@@ -3,10 +3,14 @@
 /node_modules/.bin
 
 # testing
-/coverage
+/coverage/
 
 # production
-/build
+/build/
+/dist/
+
+# vercel
+/.vercel/
 
 # misc
 .DS_Store
@@ -15,6 +19,7 @@
 .env.development.local
 .env.test.local
 .env.production.local
+.env.*
 
 npm-debug.log*
 yarn-debug.log*
@@ -31,10 +36,12 @@ terraform/*.tfplan
 
 # local artifacts
 project_file_structure.txt
+
 # SSH keys — NEVER commit
 *.ppk
 *.pem
 *.key
+*.map
 id_rsa*
 id_ed25519*
 oci_reactops*

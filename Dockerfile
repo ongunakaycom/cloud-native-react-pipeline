@@ -1,5 +1,5 @@
 # ---------- Stage 1: Build ----------
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
+FROM mirror.gcr.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 
 WORKDIR /app
 
@@ -13,7 +13,7 @@ RUN npm run build
 
 # ---------- Stage 2: Serve ----------
 # nginxinc/nginx-unprivileged runs as non-root (nginx, uid 101) on port 8080 by default.
-FROM nginxinc/nginx-unprivileged:alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7 AS runtime
+FROM mirror.gcr.io/nginxinc/nginx-unprivileged:alpine-slim@sha256:a8cb0f33d51fa107c96fd2bd3a71aaf564ec131e9d2bdf8700944f0ed8b170d7 AS runtime
 
 # Apply Alpine security patches as root, then drop back to non-root (uid 101).
 # ignore-unfixed: true in Trivy only skips unfixed vulns; fixable ones MUST be patched here.

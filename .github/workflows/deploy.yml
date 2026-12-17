@@ -64,3 +64,21 @@ jobs:
           subject-name: ghcr.io/ongunakaycom/cloud-native-react-pipeline
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: false
+      # Generate CycloneDX SBOM, sign with keyless Cosign, and attach to GitHub Release on v* tags
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
+        if: startsWith(github.ref, 'refs/tags/v')
+        name: Install Cosign
+      - name: Generate SBOM, sign, and publish release assets
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          npm sbom --sbom-format cyclonedx > sbom.cdx.json
+          sha256sum sbom.cdx.json > sbom.cdx.json.sha256
+          cosign sign-blob --yes --bundle sbom.cdx.json.sigstore.json sbom.cdx.json
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" sbom.cdx.json sbom.cdx.json.sha256 sbom.cdx.json.sigstore.json --clobber
+          else
+            gh release create "$TAG_NAME" sbom.cdx.json sbom.cdx.json.sha256 sbom.cdx.json.sigstore.json --title "$TAG_NAME" --generate-notes
+          fi

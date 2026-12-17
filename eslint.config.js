@@ -25,7 +25,7 @@ export default [
     },
     settings: {
       react: {
-        version: "18.3",
+        version: "19.3",
       },
     },
     plugins: {

@@ -1,12 +1,12 @@
 {
   "name": "cloud-native-react-pipeline",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "private": true,
   "engines": {
     "node": ">=22"
   },
   "type": "module",
-  "description": "Production-grade React 18 dashboard with hardened nginx runtime and DevSecOps CI/CD publishing to GHCR.",
+  "description": "Production-grade React 19 dashboard with hardened nginx runtime and DevSecOps CI/CD publishing to GHCR.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -16,8 +16,8 @@
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.19.0",

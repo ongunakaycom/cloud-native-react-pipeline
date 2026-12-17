@@ -8,7 +8,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 [![GHCR Package](https://img.shields.io/badge/GHCR-Published-2496ED?logo=github&logoColor=white)](https://github.com/ongunakaycom/cloud-native-react-pipeline/pkgs/container/cloud-native-react-pipeline)
 
-A production-grade React 18 application demonstrating modern containerization, a hardened nginx runtime, and automated DevSecOps CI/CD publishing to GitHub Container Registry (GHCR). Built with **Vite 6**, **Vitest 5**, and **ESLint 9** (flat config).
+A production-grade React 19 application demonstrating modern containerization, a hardened nginx runtime, and automated DevSecOps CI/CD publishing to GitHub Container Registry (GHCR). Built with **Vite 6**, **Vitest 5**, and **ESLint 9** (flat config).
 
 ## 🔗 Live
 
@@ -123,7 +123,7 @@ SPA fallback routing (`try_files $uri $uri/ /index.html`) and 1-year immutable c
 │       └── deploy.yml          # Build, Scan & Publish to GHCR (tags v*)
 ├── docker/
 │   └── nginx.conf              # Hardened nginx: security headers, /healthz, SPA fallback
-├── src/                        # React 18 source (all .jsx)
+├── src/                        # React 19 source (all .jsx)
 ├── public/                     # Static assets (manifest, pipeline-data.json)
 ├── index.html                  # Vite entry (module script loads /src/index.jsx)
 ├── .dockerignore               # Trimmed build context
@@ -132,7 +132,7 @@ SPA fallback routing (`try_files $uri $uri/ /index.html`) and 1-year immutable c
 ├── Dockerfile                  # Multi-stage build: node:22-alpine → nginx-unprivileged (digests)
 ├── eslint.config.js            # ESLint 9 flat config
 ├── LICENSE                     # MIT
-├── package.json                # Vite 6, Vitest 5, ESLint 9, React 18.3.1
+├── package.json                # Vite 6, Vitest 5, ESLint 9, React 19.3.1
 ├── package-lock.json
 ├── README.md
 ├── SECURITY.md                 # Private vulnerability reporting policy

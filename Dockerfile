@@ -1,5 +1,5 @@
 # ---------- Stage 1: Build ----------
-FROM mirror.gcr.io/library/node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
+FROM mirror.gcr.io/library/node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f3b938eba6f AS build
 
 WORKDIR /app
 

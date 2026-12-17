@@ -34,12 +34,12 @@ Tests mock `global.fetch`; run `CI=true npm test` and `npm run build` to verify.
 
 ```mermaid
 flowchart TD
-    A[Developer: signed git push / PR] --> B{GitHub Actions}
-    B -->|Pull Request| C[CI & Container Security<br/>npm ci · CI=true npm test · npm run build<br/>npm audit = 0 · Trivy SARIF scan<br/>codeql-action/upload-sarif (SHA-pinned)]
-    C -->|Pass| D[Merge to main]
-    D --> E[Build, Scan & Publish to GHCR<br/>Lint & Unit Tests<br/>Docker Buildx · Trivy scan<br/>SLSA provenance + CycloneDX SBOM<br/>GHCR publish via GITHUB_TOKEN]
-    E --> F[ghcr.io/ongunakaycom/<br/>cloud-native-react-pipeline<br/>nginx-unprivileged hardened]
-    F --> G[Vercel Production Deploy<br/>https://docker-react-rosy.vercel.app]
+    A["Developer: signed git push / PR"] --> B{"GitHub Actions"}
+    B -->|"Pull Request"| C["CI & Container Security<br/>npm ci · npm run lint · npm test · npm run build<br/>Trivy fs scan (CRITICAL,HIGH, exit-code: 1)<br/>Trivy SARIF upload"]
+    C -->|"Pass"| D["Merge to main"]
+    D --> E["Build, Scan & Publish to GHCR<br/>Lint & Unit Tests · local docker build<br/>Blocking Trivy image scan · GHCR push<br/>SLSA Build Provenance + CycloneDX SBOM + Cosign"]
+    E --> F["ghcr.io/ongunakaycom/<br/>cloud-native-react-pipeline<br/>nginx-unprivileged hardened"]
+    F --> G["Vercel Production Deploy<br/>https://docker-react-rosy.vercel.app"]
     style A fill:#e1f5e1,stroke:#333
     style F fill:#fff4e1,stroke:#333
     style G fill:#e1f5e1,stroke:#333
@@ -51,16 +51,16 @@ flowchart TD
 
 - Replaced `react-scripts` + `jest` with **Vite 6**, **Vitest 5**, **ESLint 9 flat config**
 - All `src/` files migrated `.js` → `.jsx`
-- `vite.config.js` builds to `outDir: "build"`; `public/index.html` loads `/src/index.jsx` via module script
+- `vite.config.js` builds to `outDir: "build"`; root `index.html` loads `/src/index.jsx` via module script
 - `npm audit --audit-level=high` → **0 vulnerabilities**
 - `npm run lint` — clean; `npm test` — 3/3 passing; `npm run build` — clean
 
 ### Multi-Stage Hardened Container
 
-| Stage | Base Image (digest-pinned) | Purpose |
-|-------|---------------------------|---------|
-| **Build** | `node:22-alpine@sha256:83d923…` | `npm ci` + `npm run build`; React bundle output |
-| **Runtime** | `nginxinc/nginx-unprivileged:alpine-slim@sha256:a8cb0f3…` | Non-root nginx serving static assets on port 8080 |
+| Stage | Base Image (digest-pinned, `mirror.gcr.io`) | Purpose |
+|-------|---------------------------------------------|---------|
+| **Build** | `mirror.gcr.io/library/node:22-alpine@sha256:83d923…` | `npm ci` + `npm run build`; React 19 bundle output |
+| **Runtime** | `mirror.gcr.io/nginxinc/nginx-unprivileged:alpine-slim@sha256:a8cb0f3…` | `apk upgrade --no-cache` + non-root nginx serving static assets on port 8080 |
 
 Runtime hardening applied at build time:
 
@@ -75,20 +75,19 @@ Runtime hardening applied at build time:
 
 All GitHub Actions are **40-char SHA-pinned** (no `@master`, no `|| true`, no `exit-code: '0'`):
 
-1. **CI & Container Security** (`.github/workflows/ci.yml`) — runs on PRs to `main`:
-   - Lint → Test → Build → Trivy filesystem scan (`CRITICAL,HIGH`, `exit-code: '1'`)
-   - SARIF results uploaded to the GitHub Security tab
-2. **Code Scanning** (`.github/workflows/codeql.yml`) — CodeQL analysis on push/PR/schedule
-3. **OpenSSF Scorecard** (`.github/workflows/scorecard.yml`) — Scorecard on push/schedule, results published as SARIF
-4. **Build, Scan & Publish to GHCR** (`.github/workflows/deploy.yml`) — runs on push to tags `v*`:
-   - Lint & Unit Tests → Docker Buildx build → GHCR login → SBOM (`sbom: true`) + SLSA Build Provenance (`provenance: true`, `id-token: write`)
-   - Trivy image scan (`CRITICAL,HIGH`, `exit-code: '1'`) with SARIF upload
+1. **CI & Container Security** (`.github/workflows/ci.yml`) — runs on push/PR to `main`:
+   - Lint → Test → Build → Trivy filesystem scan (`CRITICAL,HIGH`, `ignore-unfixed: true`, `exit-code: '1'`) with SARIF upload
+2. **Code Scanning** (`.github/workflows/codeql.yml`) — CodeQL semantic SAST on push/PR/schedule (GitHub Security tab)
+3. **OpenSSF Scorecard** (`.github/workflows/scorecard.yml`) — Scorecard on push/schedule, signed & published via OIDC (`id-token: write`)
+4. **Build, Scan & Publish to GHCR** (`.github/workflows/deploy.yml`) — runs on push to `main`, tags `v*.*.*`, and `workflow_dispatch`:
+   - Lint & Unit Tests → local `docker build` (zero `auth.docker.io` dependency via `mirror.gcr.io`) → blocking Trivy image scan (`CRITICAL,HIGH`, `ignore-unfixed: true`, `exit-code: '1'`) → GHCR push (`latest`, `sha-<short>`, ref tag) ONLY if scan passes
+   - GitHub OIDC **SLSA Build Provenance** (`actions/attest-build-provenance`) + on `v*` tags: CycloneDX SBOM (`sbom.cdx.json`), SHA-256 checksum (`sbom.cdx.json.sha256`), and keyless Sigstore Cosign bundle (`sbom.cdx.json.sigstore.json`) attached to the GitHub Release
 
 Additional supply-chain controls:
 
 - **Dependabot** (`.github/dependabot.yml`): weekly grouped npm updates; major updates ignored
-- **Trivy** container scanning with SARIF integration into GitHub Security
-- **SLSA Build Provenance** + **CycloneDX SBOM** on every release build
+- **Trivy** blocking scan-before-push container gate + filesystem SARIF scan
+- **SLSA Build Provenance** + **CycloneDX SBOM** + **keyless Cosign bundle** on every `v*` release
 - **Secret Scanning + Push Protection** enabled on the repository
 - **`SECURITY.md`**: private vulnerability reporting via GitHub Security Advisories
 - **Zero-Bypass + `required_signatures` branch rulesets** on `main`
@@ -101,7 +100,7 @@ Additional supply-chain controls:
 - `Referrer-Policy: strict-origin-when-cross-origin`
 - `Permissions-Policy: camera=(), microphone=(), geolocation=()`
 - `Strict-Transport-Security: max-age=31536000; includeSubDomains`
-- `Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'`
+- `Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' https://api.github.com; frame-ancestors 'self'; base-uri 'self'; form-action 'self'`
 
 (`X-XSS-Protection` intentionally omitted — deprecated.)
 
@@ -120,7 +119,7 @@ SPA fallback routing (`try_files $uri $uri/ /index.html`) and 1-year immutable c
 │       ├── ci.yml              # CI & Container Security (PRs)
 │       ├── codeql.yml          # CodeQL scanning
 │       ├── scorecard.yml       # OpenSSF Scorecard
-│       └── deploy.yml          # Build, Scan & Publish to GHCR (tags v*)
+│       └── deploy.yml          # Build, Scan & Publish to GHCR (main, tags v*.*.*, dispatch)
 ├── docker/
 │   └── nginx.conf              # Hardened nginx: security headers, /healthz, SPA fallback
 ├── src/                        # React 19 source (all .jsx)
@@ -176,14 +175,14 @@ npm run build                 # Vite production build
 npm audit --audit-level=high  # 0 vulnerabilities expected
 ```
 
-Trivy container scans run in CI and on release, with SARIF results uploaded to the GitHub Security tab.
+Trivy filesystem scans run in CI (with SARIF upload) and blocking Trivy image scans run on every `deploy.yml` build before pushing to GHCR.
 
 ## 🔐 Release & Signing
 
-Every commit and tag is GPG/SSH-signed. Releases are created from signed annotated tags (`v1.2.0`) with SLSA Build Provenance and a CycloneDX SBOM attached. Verify an attestation:
+Every commit and tag is SSH-signed. Releases are created from signed annotated tags (`v1.4.0`) with GitHub OIDC SLSA Build Provenance, a CycloneDX SBOM (`sbom.cdx.json`), SHA-256 checksum (`sbom.cdx.json.sha256`), and a keyless Sigstore Cosign bundle (`sbom.cdx.json.sigstore.json`). Verify the container attestation:
 
 ```bash
-gh attestation verify <container-image-digest> --owner ongunakaycom
+gh attestation verify oci://ghcr.io/ongunakaycom/cloud-native-react-pipeline:v1.4.0 --owner ongunakaycom
 ```
 
 ## 📄 License
@@ -192,5 +191,5 @@ MIT — see [LICENSE](./LICENSE).
 
 ---
 
-**Ongun Akay** — Senior Cloud & DevOps Engineer  
+**Ongun Akay** — Senior Cloud, DevSecOps & AI Systems Engineer  
 🌐 [ongunakay.com](https://ongunakay.com) · 💼 [LinkedIn](https://linkedin.com/in/ongunakay) · 🧑‍💻 [GitHub](https://github.com/ongunakaycom) · 📧 info@ongunakay.com

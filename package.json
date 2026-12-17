@@ -1,9 +1,9 @@
 {
   "name": "cloud-native-react-pipeline",
-  "version": "1.4.0",
+  "version": "1.4.1",
   "private": true,
   "engines": {
-    "node": ">=22"
+    "node": "24.x"
   },
   "type": "module",
   "description": "Production-grade React 19 dashboard with hardened nginx runtime and DevSecOps CI/CD publishing to GHCR.",

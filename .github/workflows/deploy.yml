@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
-          node-version: '22'
+          node-version: '24'
           cache: 'npm'
       - run: npm ci --no-audit --no-fund
       - run: npm run lint
@@ -40,9 +40,25 @@ jobs:
           exit-code: '1'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: true
+      # Configure encrypted Docker credential store (pass + GPG) to avoid unencrypted config.json warning
+      - name: Configure encrypted Docker credential store
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq pass gnupg >/dev/null
+          sudo curl -fsSL "https://github.com/docker/docker-credential-helpers/releases/download/v0.9.14/docker-credential-pass-v0.9.14.linux-amd64" -o /usr/local/bin/docker-credential-pass
+          sudo chmod +x /usr/local/bin/docker-credential-pass
+          gpg --batch --passphrase '' --quick-generate-key "CI Runner <ci@localhost>" default default never
+          KEY_ID=$(gpg --list-keys --with-colons "ci@localhost" | awk -F: '/^pub:/ {print $5; exit}')
+          pass init "$KEY_ID"
+          mkdir -p "$HOME/.docker"
+          echo '{"credsStore":"pass"}' > "$HOME/.docker/config.json"
       # Login to GHCR (only after Trivy passes)
-      - name: Log in to GHCR
-        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
+        name: Log in to GHCR
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+          logout: true
       # Tag + push to GHCR (latest, sha-<short>, ${GITHUB_REF_NAME}) and capture the pushed digest
       - name: Tag and push to GHCR
         id: push
@@ -82,3 +98,6 @@ jobs:
           else
             gh release create "$TAG_NAME" sbom.cdx.json sbom.cdx.json.sha256 sbom.cdx.json.sigstore.json --title "$TAG_NAME" --generate-notes
           fi
+      - name: Log out of GHCR
+        if: always()
+        run: docker logout ghcr.io || true

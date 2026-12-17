@@ -59,7 +59,7 @@ flowchart TD
 
 | Stage | Base Image (digest-pinned, `mirror.gcr.io`) | Purpose |
 |-------|---------------------------------------------|---------|
-| **Build** | `mirror.gcr.io/library/node:22-alpine@sha256:83d923…` | `npm ci` + `npm run build`; React 19 bundle output |
+| **Build** | `mirror.gcr.io/library/node:24-alpine@sha256:deb5d66…` | `npm ci` + `npm run build`; React 19 bundle output |
 | **Runtime** | `mirror.gcr.io/nginxinc/nginx-unprivileged:alpine-slim@sha256:a8cb0f3…` | `apk upgrade --no-cache` + non-root nginx serving static assets on port 8080 |
 
 Runtime hardening applied at build time:
@@ -128,7 +128,7 @@ SPA fallback routing (`try_files $uri $uri/ /index.html`) and 1-year immutable c
 ├── .dockerignore               # Trimmed build context
 ├── .gitignore
 ├── docker-compose.yml          # Local orchestration: read-only fs, non-root, healthcheck
-├── Dockerfile                  # Multi-stage build: node:22-alpine → nginx-unprivileged (digests)
+├── Dockerfile                  # Multi-stage build: node:24-alpine → nginx-unprivileged (digests)
 ├── eslint.config.js            # ESLint 9 flat config
 ├── LICENSE                     # MIT
 ├── package.json                # Vite 6, Vitest 5, ESLint 9, React 19.3.1
@@ -179,10 +179,10 @@ Trivy filesystem scans run in CI (with SARIF upload) and blocking Trivy image sc
 
 ## 🔐 Release & Signing
 
-Every commit and tag is SSH-signed. Releases are created from signed annotated tags (`v1.4.0`) with GitHub OIDC SLSA Build Provenance, a CycloneDX SBOM (`sbom.cdx.json`), SHA-256 checksum (`sbom.cdx.json.sha256`), and a keyless Sigstore Cosign bundle (`sbom.cdx.json.sigstore.json`). Verify the container attestation:
+Every commit and tag is SSH-signed. Releases are created from signed annotated tags (`v1.4.1`) with GitHub OIDC SLSA Build Provenance, a CycloneDX SBOM (`sbom.cdx.json`), SHA-256 checksum (`sbom.cdx.json.sha256`), and a keyless Sigstore Cosign bundle (`sbom.cdx.json.sigstore.json`). Verify the container attestation:
 
 ```bash
-gh attestation verify oci://ghcr.io/ongunakaycom/cloud-native-react-pipeline:v1.4.0 --owner ongunakaycom
+gh attestation verify oci://ghcr.io/ongunakaycom/cloud-native-react-pipeline:v1.4.1 --owner ongunakaycom
 ```
 
 ## 📄 License
